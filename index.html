@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a30">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>ProSant — Kassa &amp; POS</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body class="body-locked">
+<div class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <div class="auth-brand"><div class="logo">PS</div><div><b>PROSANT</b><small>XAVFSIZ KIRISH</small></div></div>
+    <p style="color:#9bb0ce;text-align:center">Yuklanmoqda...</p>
+  </div>
+</div>
+<div class="app">
+<header class="top">
+  <div class="brand"><div class="logo">PS</div><div><b>PROSANT</b><small>SANTEXNIKA</small></div></div>
+  <nav class="nav" aria-label="Asosiy menyu"><button class="active" data-page="kassa">▦ &nbsp;Kassa</button><button data-page="tovarlar">⬡ &nbsp;Tovarlar</button><button data-page="tarix">◷ &nbsp;Tarix</button><button data-page="nasiya">▣ &nbsp;Nasiya</button></nav>
+  <div class="tools"><button class="cart-toggle" id="cartToggle" aria-label="Savatchani ochish" aria-expanded="false"><span aria-hidden="true">🛒</span><span class="badge" id="cartCount" aria-label="0 xil mahsulot savatchada">0</span></button><button class="rate" id="rate">＄ 1$ = 12 700 UZS</button><button class="icon" id="notice" title="Bildirishnomalar">➤</button><button class="icon" id="theme" title="Rang mavzusi">☼</button><button class="icon" id="settings" title="Sozlamalar" aria-label="Sozlamalar">⚙</button></div>
+</header>
+<main>
+<section class="page active" id="page-kassa">
+  <div class="layout"><div>
+    <div class="pos-tools panel"><div class="searchrow"><span>⌕</span><input id="posSearch" class="search" placeholder="Mahsulot qidirish (Masalan: tr 20)" autocomplete="off"></div><div class="chips" id="posCategories"></div></div>
+    <div class="grid" id="posProducts"></div>
+  </div>
+  <aside class="cart panel"><div class="carthead"><h2>Savatcha</h2><button class="icon" id="cartClose" aria-label="Savatchani yopish">×</button></div><div class="cartitems" id="cartItems"></div><div class="cartfoot">
+    <div class="cartlabel">MIJOZ (ixtiyoriy)</div><input class="customer" id="customer" placeholder="Mijoz ismi va familiyasi">
+    <div class="credit-phone" id="creditPhoneWrap" hidden><div class="cartlabel">TELEFON RAQAMI</div><input class="customer" id="customerPhone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67"></div>
+    <div class="credit-phone" id="creditDueDateWrap" hidden><div class="cartlabel">NASIYA MUDDATI</div><input class="customer" id="customerDueDate" type="date"></div>
+    <div class="credit-phone" id="creditPaidWrap" hidden><div class="cartlabel">QISMAN TO‘LANGAN SUMMA</div><input class="customer" id="customerPaidAmount" type="number" min="0" step="1" value="0" placeholder="0 UZS"></div>
+    <div class="total"><span>JAMI TO'LOV</span><strong id="cartTotal">0 UZS</strong></div>
+    <div class="cart-total-usd" id="cartTotalUsd">$0.00</div>
+    <select class="customer payment" id="payment"><option>Naqd</option><option>Karta</option><option>O'tkazma</option><option>Nasiya</option></select>
+    <button class="success checkout" id="checkout">Sotish &amp; Chek</button><button class="clearcart" id="clearCart">Savatchani tozalash</button>
+  </div></aside></div>
+</section>
+<section class="page" id="page-tovarlar">
+  <div class="head"><div class="title"><div class="title-icon">⬡</div><div><h1>Tovarlar Ombori <span class="count" id="productCount">0 xil</span></h1><div class="subtitle">Barcha santexnika mahsulotlarini boshqarish va nazorati</div></div></div><button class="primary" id="addProduct">＋ Mahsulot qo'shish</button></div>
+  <div class="stats"><div class="stat blue"><div class="stat-icon">▤</div><div><div class="label">Jami tovarlar</div><div class="value" id="stockKinds">0 xil</div></div></div><div class="stat green"><div class="stat-icon">↗</div><div><div class="label">Jami qoldiq</div><div class="value" id="stockUnits">0 <small>dona</small></div></div></div><div class="stat amber"><div class="stat-icon">ⓘ</div><div><div class="label">Kam qolganlar</div><div class="value" id="lowCount">0 <small>ta</small></div></div></div></div>
+  <div class="filters panel"><div class="searchrow"><span>⌕</span><input id="stockSearch" class="search" placeholder="Mahsulot nomi yoki kategoriya bo'yicha qidirish..."></div><div class="chips" id="stockCategories"></div></div>
+  <div class="panel tablewrap"><table><thead><tr><th>Mahsulot</th><th>Kategoriya</th><th>Narxi</th><th>Qoldiq</th><th style="text-align:right">Amallar</th></tr></thead><tbody id="stockRows"></tbody></table><div class="empty" id="stockEmpty" hidden>Mahsulot topilmadi.</div></div>
+</section>
+<section class="page" id="page-tarix">
+  <div class="head"><div class="title"><div class="title-icon">◷</div><div><h1>Sotuvlar Tarixi <span class="count" id="receiptCount">0 ta chek</span></h1><div class="subtitle">Barcha amalga oshirilgan xaridlar, cheklar va moliyaviy hisobot</div></div></div><div class="historyactions"><button class="secondary" id="export">⇩ Excel / CSV</button></div></div>
+  <div class="stats historystats"><div class="stat blue"><div><div class="label">Jami tushum</div><div class="value" id="revenue">0 <small>UZS</small></div><div class="subtitle" id="revenueUsd">$0.00</div></div></div><div class="stat green"><div><div class="label">Sof foyda</div><div class="value" id="profit">0 <small>UZS</small></div><div class="subtitle">Tannarx bo'yicha hisoblangan</div></div></div></div>
+  <div class="panel histpanel"><div class="histcontrols"><div class="searchrow histsearch"><span>⌕</span><input id="historySearch" class="search" placeholder="Chek raqami, mijoz, mahsulot bo'yicha qidiruv..."></div><select id="dateFilter"><option value="all">Sana oralig'i: Barchasi</option><option value="today">Bugun</option><option value="week">Oxirgi 7 kun</option><option value="month">Oxirgi 30 kun</option></select><select id="paymentFilter"><option value="all">Barcha to'lovlar</option><option>Naqd</option><option>Karta</option><option>O'tkazma</option></select><select id="sortFilter"><option value="new">Eng yangi birinchi</option><option value="old">Eng eski birinchi</option><option value="high">Summa: yuqoridan</option><option value="low">Summa: pastdan</option></select></div>
+  <div class="quick"><span class="chiplabel">TEZKOR SANA:</span><button class="chip active" data-date="all">Barchasi</button><button class="chip" data-date="today">Bugun</button><button class="chip" data-date="yesterday">Kecha</button><button class="chip" data-date="week">Oxirgi 7 kun</button><button class="chip" data-date="month">Oxirgi 1 oy</button></div>
+  <div class="tablewrap"><table><thead><tr><th>Chek #</th><th>Sana &amp; vaqt</th><th>Mijoz</th><th>Mahsulotlar</th><th>To'lov turi</th><th>Summa</th><th>Amallar</th></tr></thead><tbody id="historyRows"></tbody></table><div class="empty" id="historyEmpty" hidden>Sotuvlar topilmadi.</div></div></div>
+</section>
+<section class="page" id="page-nasiya">
+  <div class="head"><div class="title"><div class="title-icon">▣</div><div><h1>Nasiya <span class="count" id="creditCount">0 ta chek</span></h1><div class="subtitle">Nasiya orqali rasmiylashtirilgan savdolar</div></div></div></div>
+  <div class="stats creditstats"><div class="stat blue"><div><div class="label">Jami nasiya savdosi</div><div class="value" id="creditTotal">0 <small>UZS</small></div></div></div><div class="stat green"><div><div class="label">To'langan qarz</div><div class="value" id="creditPaidTotal">0 <small>UZS</small></div></div></div><div class="stat amber"><div><div class="label">Qolgan qarz</div><div class="value" id="creditRemainingTotal">0 <small>UZS</small></div></div></div></div>
+  <div class="panel histpanel"><div class="histcontrols"><div class="searchrow histsearch"><span>⌕</span><input id="creditSearch" class="search" placeholder="Chek raqami, mijoz yoki mahsulot bo'yicha qidirish..."></div><select id="creditSort"><option value="new">Eng yangi birinchi</option><option value="old">Eng eski birinchi</option><option value="high">Summa: yuqoridan</option><option value="low">Summa: pastdan</option></select></div>
+  <div class="quick credit-filters"><button class="chip active" data-credit-filter="all">Barchasi</button><button class="chip" data-credit-filter="debt">Qarzi bor</button><button class="chip" data-credit-filter="partial">Qisman to'langan</button><button class="chip" data-credit-filter="paid">To'liq to'langan</button></div>
+  <div class="tablewrap"><table><thead><tr><th>Chek #</th><th>Sana &amp; vaqt</th><th>Mijoz</th><th>Mahsulotlar</th><th>Muddat</th><th>Holati</th><th>Summa</th><th>Amallar</th></tr></thead><tbody id="creditRows"></tbody></table><div class="empty" id="creditEmpty" hidden>Nasiya savdolari topilmadi.</div></div></div>
+</section>
+</main></div>
+<div class="modalback" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><form class="modal" id="productForm">
+  <div class="modalhead"><h2 id="modalTitle">Mahsulot qo'shish</h2><button class="icon" type="button" data-close aria-label="Yopish">×</button></div>
+  <div class="modalbody"><input type="hidden" id="editId"><div class="field full"><label for="formName">Mahsulot nomi *</label><input id="formName" required maxlength="90" placeholder="Masalan: Aranj Turba 20 mm"></div><div class="field"><label for="formCategory">Kategoriya *</label><select id="formCategory"></select></div><div class="field"><label for="formUnit">O'lchov birligi</label><select id="formUnit"><option>dona</option><option>metr</option><option>kg</option><option>komplekt</option></select></div><div class="field"><label for="formPrice">Sotuv narxi *</label><div class="price-entry"><input id="formPrice" required min="0" step="1" type="number"><select id="formPriceCurrency" aria-label="Narx valyutasi"><option value="UZS">UZS</option><option value="USD">USD</option></select></div><span class="quantity-help" id="priceConversion"></span></div><div class="field"><label for="formCost">Tannarxi (UZS)</label><input id="formCost" min="0" step="1" type="number"></div><div class="field"><label for="formStock">Qoldiq</label><input id="formStock" min="0" step="1" type="number" value="0"></div><div class="field"><label for="formThreshold">Kam qoldi chegarasi</label><input id="formThreshold" min="0" step="1" type="number" value="10"></div></div>
+  <div class="modalfoot"><button class="secondary" type="button" data-close>Bekor qilish</button><button class="primary" type="submit">Saqlash</button></div>
+</form></div><div class="toast" id="toast" role="status"></div>
+<div class="modalback" id="quantityModal" role="dialog" aria-modal="true" aria-labelledby="quantityTitle"><form class="modal" id="quantityForm">
+  <div class="modalhead"><h2 id="quantityTitle">Savatchaga qo'shish</h2><button class="icon" type="button" data-close-quantity aria-label="Yopish">×</button></div>
+  <div class="modalbody"><input type="hidden" id="quantityProductId"><div class="field full"><label id="quantityProductName"></label><span class="quantity-help" id="quantityAvailable"></span></div><div class="field full"><label for="quantityInput">Nechta qo'shamiz?</label><div class="quantity-picker"><button type="button" data-quantity-step="-1" aria-label="Miqdorni kamaytirish">−</button><input id="quantityInput" type="number" min="1" step="1" value="1" required><button type="button" data-quantity-step="1" aria-label="Miqdorni oshirish">+</button></div></div></div>
+  <div class="modalfoot"><button class="secondary" type="button" data-close-quantity>Bekor qilish</button><button class="primary" type="submit">Savatchaga qo'shish</button></div>
+</form></div>
+<div class="modalback" id="rateModal" role="dialog" aria-modal="true" aria-labelledby="rateTitle"><form class="modal settings-modal" id="rateForm">
+  <div class="modalhead"><h2 id="rateTitle">Sozlamalar</h2><button class="icon" type="button" data-close-rate aria-label="Yopish">×</button></div>
+  <div class="modalbody settings-body"><div class="field full"><label for="rateInput">1 AQSH dollari necha UZS?</label><input id="rateInput" type="number" min="0.01" step="any" required><span class="quantity-help" id="ratePreview"></span></div>
+    <div class="currency-calculator field full"><b>Dollarni so'mga o'girish</b><div><div class="field"><label for="dollarInput">Dollar (USD)</label><input id="dollarInput" type="number" min="0" step="any" value="1"></div><div class="field"><label for="sumOutput">So'm (UZS)</label><input id="sumOutput" type="text" readonly></div></div></div>
+    <div class="settings-admin field full">
+      <div class="settings-history-head"><div><b>Xodimlar va ruxsatlar</b><span id="staffCount">0 ta xodim</span></div></div>
+      <div id="staffForm" class="staff-form">
+        <input id="staffName" placeholder="Ism va familiya" required maxlength="80">
+        <input id="staffPhone" type="tel" inputmode="tel" placeholder="Telefon raqami" required>
+        <input id="staffPassword" type="password" placeholder="Parol" minlength="6" required>
+        <select id="staffRole"><option value="employee">Ishchi hodim</option><option value="manager">Menejer</option></select>
+        <button class="primary" type="button" id="staffSubmit">Hodim qo‘shish</button>
+      </div>
+      <div id="staffList" class="settings-list"></div>
+    </div>
+    <div class="settings-admin field full">
+      <div class="settings-history-head"><div><b>Ulangan qurilmalar</b><span id="deviceCount">0 ta qurilma</span></div><button class="secondary" type="button" id="addCurrentDevice">Joriy qurilmani qo‘shish</button></div>
+      <div id="deviceList" class="settings-list"></div>
+    </div>
+    <div class="settings-history field full"><div class="settings-history-head"><div><b>Barcha sotuv tarixi</b><span id="settingsHistoryCount">0 ta chek</span></div><button class="secondary" type="button" id="openHistoryFromSettings">Tarixni ochish</button></div><div id="settingsHistoryList" class="settings-history-list"></div></div>
+  </div>
+  <div class="modalfoot"><button class="secondary" type="button" data-close-rate>Bekor qilish</button><button class="primary" type="submit">Kursni saqlash</button></div>
+</form></div>
+<script src="./auth.js"></script>
+<script>
+(()=>{"use strict";
+const KEY="prosant-pos-v1",cats=["Aksessuarlar","Fitinglar","Isitish","Katta tovarlar","Nasoslar","Smesitellar","Trubalar"],fmt=new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:0});
+const initial=[
+["Aranj Turba 76 2m","Trubalar",22596,18000,30,"dona"],["Aranj Turba 50 0.5m","Trubalar",4400,3300,128,"dona"],["Aranj Turba 50 1m","Trubalar",7980,6100,50,"dona"],["Aranj Turba 50 2m","Trubalar",14280,11000,50,"dona"],["Aranj Turba 50 3m","Trubalar",21000,16500,50,"dona"],["Aranj Turba 76 0.5m","Trubalar",7560,5700,42,"dona"],["Aranj Turba 76 1m","Trubalar",11760,9000,30,"dona"],["Aranj Turba 76 3m","Trubalar",32675,25000,30,"dona"],["kan turba 100 0.25m","Trubalar",6000,4500,74,"dona"],["kan turba 100 0.5m","Trubalar",9200,7000,580,"dona"],["kan turba 100 1m","Trubalar",15600,12000,340,"dona"],["kan turba 100 2m","Trubalar",29200,22000,270,"dona"],["kan turba 100 3m","Trubalar",41200,32000,756,"dona"],["kan turba 50 0.5m","Trubalar",4280,3200,810,"dona"],["kan turba 50 1m","Trubalar",7440,5600,188,"dona"],["kan turba 76 1m","Trubalar",10800,8200,147,"dona"],["Ppr turba 32 xvs","Trubalar",11076,8500,440,"metr"],["adabtr seffaf 20 n/r","Fitinglar",7020,6750,100,"dona"],["adabtr seffaf 25 n/r","Fitinglar",7254,6975,100,"dona"],["adabtr seffaf 32 n/r","Fitinglar",12480,12000,0,"dona"],["Adabtr xitoy 25 1 inch","Fitinglar",2640,1730,50,"dona"],["Adabtr xitoy 25 1/2 n/r","Fitinglar",2640,1730,40,"dona"],["Adabtr xitoy 25 v/r","Fitinglar",2550,1500,50,"dona"],["Adabtr xitoy 32 tash","Fitinglar",6600,5000,10,"dona"],["amerikanka xitoy 20 ichki","Fitinglar",10890,8000,30,"dona"],["Amerikanka hitoy 25/25 tashqi","Fitinglar",16870,13000,10,"dona"],["anot","Isitish",21700,17000,30,"dona"],["anot yuqa","Isitish",14400,11000,40,"dona"],["MEKRAFON GUSOK XITOY","Katta tovarlar",22860,15240,10,"dona"],["Suv nasosi 0.5 kVt","Nasoslar",685000,540000,6,"dona"],["Smesitel klassik","Smesitellar",185000,142000,14,"dona"],["Kran sharli 1/2","Aksessuarlar",32500,24000,48,"dona"]
+].concat(Array.from({length:100},(_,i)=>["Test tovar "+(i+1),cats[i%cats.length],1000+(i+1)*500,700+(i+1)*300,i%20===0?0:20+i%80,"dona"])).map((p,i)=>({id:"p"+(i+1001),name:p[0],category:p[1],price:p[2],cost:p[3],stock:p[4],unit:p[5],threshold:10}));
+const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));let state=load(),stockCat="Barchasi",posCat="Barchasi",lowOnly=false,toastTimer,selectedProductId=null,cartOpen=false;
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&Array.isArray(x.products)&&Array.isArray(x.sales)){const merged=[...x.products,...initial.filter(p=>!x.products.some(q=>q.id===p.id))];return{products:merged,sales:x.sales,rate:Number(x.rate)>0?Number(x.rate):12700,dark:x.dark!==false}}}catch(e){console.error("Saqlangan ma'lumotni o'qib bo'lmadi:",e)}return{products:initial,sales:[],rate:12700,dark:true}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));fetch("/api/sales",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(state.sales)}).catch(()=>{})}catch(e){toast("Ma'lumotni saqlab bo'lmadi: brauzer xotirasini tekshiring",true);console.error(e)}}
+function money(n){return fmt.format(Math.round(Number(n)||0))}
+function usd(n){return (Number(n||0)/state.rate).toFixed(2)}
+function productUsd(p){return p.priceCurrency==="USD"&&Number.isFinite(p.priceUsd)?"$"+p.priceUsd.toFixed(2):"$"+usd(p.price)}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function toast(msg,error=false){let el=$("#toast");el.textContent=msg;el.classList.toggle("error",error);el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2600)}
+function level(p){return p.stock<=0?"zero":p.stock<=p.threshold?"low":""}
+function stockText(p){return p.stock<=0?"0 "+p.unit+" (Tugagan)":money(p.stock)+" "+p.unit}
+function categoryButtons(selector,selected,withLow){let low=withLow?'<button class="chip low '+(lowOnly?"active":"")+'" data-low>ⓘ Kam qolganlar ('+state.products.filter(p=>p.stock<=p.threshold).length+')</button>':"";let categoryActive=!withLow||!lowOnly;$(selector).innerHTML=(withLow?'<span class="chiplabel">◈ KATEGORIYA:</span>':"")+low+'<button class="chip '+(selected==="Barchasi"&&categoryActive?"active":"")+'" data-cat="Barchasi">Barchasi</button>'+cats.map(c=>'<button class="chip '+(selected===c&&categoryActive?"active":"")+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join("")}
+function render(){document.body.classList.toggle("light",!state.dark);$("#rate").textContent="＄ 1$ = "+money(state.rate)+" UZS";renderStock();renderPos();renderCart();renderHistory();renderCredit();renderSettingsHistory()}
+let creditFilter="all";
+function paidAmount(s){return Math.min(Number(s.total||0),Math.max(0,Number(s.paidAmount||0)))}
+function creditStatus(s){let paid=paidAmount(s),total=Number(s.total||0);if(paid>=total)return "paid";if(paid>0)return "partial";return "debt"}
+function creditStatusText(s){let status=creditStatus(s);return status==="paid"?"To'liq to'langan":status==="partial"?"Qisman to'langan":"Qarzi bor"}
+function isOverdue(s){return s.payment==="Nasiya"&&s.dueDate&&new Date(s.dueDate+"T23:59:59").getTime()<Date.now()&&creditStatus(s)!=="paid"}
+function renderCredit(){let sales=state.sales.filter(s=>s.payment==="Nasiya"),total=sales.reduce((n,s)=>n+Number(s.total||0),0),paidTotal=sales.reduce((n,s)=>n+paidAmount(s),0),q=$("#creditSearch").value.trim().toLocaleLowerCase(),sort=$("#creditSort").value;$("#creditCount").textContent=sales.length+" ta chek";$("#creditTotal").innerHTML=money(total)+" <small>UZS</small>";$("#creditPaidTotal").innerHTML=money(paidTotal)+" <small>UZS</small>";$("#creditRemainingTotal").innerHTML=money(total-paidTotal)+" <small>UZS</small>";let list=sales.filter(s=>[s.id,s.customer,s.phone,s.dueDate,...(s.items||[]).map(i=>i.name)].join(" ").toLocaleLowerCase().includes(q)&&(!q||true)&&(creditFilter==="all"||creditStatus(s)===creditFilter));list.sort((a,b)=>sort==="old"?new Date(a.date)-new Date(b.date):sort==="high"?b.total-a.total:sort==="low"?a.total-b.total:new Date(b.date)-new Date(a.date));$("#creditRows").innerHTML=list.map(s=>{let paid=paidAmount(s),remaining=Math.max(0,Number(s.total||0)-paid),status=creditStatus(s);return'<tr><td><span class="tag">#'+esc(s.id)+'</span></td><td>'+esc(dateText(s.date))+'</td><td><span class="pname">'+esc(s.customer||"Mijoz")+'</span>'+ (s.phone?'<div class="pid">'+esc(s.phone)+'</div>':"")+'</td><td>'+(s.items||[]).map(i=>esc(i.name)+" × "+money(i.qty)).join("<br>")+'</td><td><span class="'+(isOverdue(s)?"stock zero":"stock")+'">'+esc(s.dueDate?new Date(s.dueDate+"T00:00:00").toLocaleDateString("uz-UZ"):"Muddat yo'q")+'</span>'+ (isOverdue(s)?'<div class="pid">Muddati tugagan</div>':"")+'</td><td><span class="tag '+(status==="paid"?"paid-status":status==="partial"?"partial-status":"debt-status")+'">'+esc(creditStatusText(s))+'</span><div class="pid">To‘langan: '+money(paid)+' UZS</div><div class="pid">Qolgan: '+money(remaining)+' UZS</div></td><td><span class="pname">'+money(s.total)+' UZS</span></td><td><div class="actions">'+(status!=="paid"?'<button class="small income" data-credit-pay="'+esc(s.id)+'">To‘lov</button>':"")+'<button class="small" data-credit-receipt="'+esc(s.id)+'">Chek</button></div></td></tr>'}).join("");$("#creditEmpty").hidden=list.length>0}
+function renderStock(){
+  let ps=state.products;
+  $("#productCount").textContent=ps.length+" xil";
+  $("#stockKinds").textContent=ps.length+" xil";
+  $("#stockUnits").innerHTML=money(ps.reduce((n,p)=>n+Number(p.stock||0),0))+" <small>dona</small>";
+  $("#lowCount").innerHTML=ps.filter(p=>p.stock<=p.threshold).length+' <small>ta</small>';
+  categoryButtons("#stockCategories",stockCat,true);
+  let q=$("#stockSearch").value.trim().toLocaleLowerCase();
+  let list=ps.filter(p=>(!q||(p.name+" "+p.category).toLocaleLowerCase().includes(q))&&(stockCat==="Barchasi"||p.category===stockCat)&&(!lowOnly||p.stock<=p.threshold)).slice().sort((a,b)=>a.name.localeCompare(b.name,"uz"));
+  $("#stockRows").innerHTML=list.map(p=>'<tr><td><div class="pname">'+esc(p.name)+'</div><div class="pid">ID: #'+esc(p.id)+'</div></td><td><span class="tag">'+esc(p.category)+'</span></td><td><div class="price">'+money(p.price)+' UZS <small>/ '+esc(p.unit)+'</small></div><div class="cost">≈ '+productUsd(p)+' / '+esc(p.unit)+' · Asl: <b>'+money(p.cost)+' UZS</b></div></td><td><span class="stock '+level(p)+'">'+esc(stockText(p))+'</span></td><td><div class="actions"><button class="small income" data-restock="'+esc(p.id)+'">↗ Kirim qilish</button><button class="small" data-edit="'+esc(p.id)+'" title="Tahrirlash">✎</button><button class="small" data-delete="'+esc(p.id)+'" title="O\'chirish">···</button></div></td></tr>').join("");
+  $("#stockEmpty").hidden=list.length>0
+}
+function renderPos(){
+  categoryButtons("#posCategories",posCat,false);
+  let q=$("#posSearch").value.trim().toLocaleLowerCase(),list=state.products.filter(p=>(!q||(p.name+" "+p.category).toLocaleLowerCase().includes(q))&&(posCat==="Barchasi"||p.category===posCat)).slice().sort((a,b)=>a.name.localeCompare(b.name,"uz"));
+  $("#posProducts").innerHTML=list.length?list.map(p=>'<article class="card" '+(p.stock>0?'data-add="'+esc(p.id)+'" role="button" tabindex="0" aria-label="Savatchaga qo\'shish: '+esc(p.name)+'"':'aria-disabled="true"')+'><div class="cardcat">'+esc(p.category)+'</div><div class="cardname">'+esc(p.name)+'</div><div class="cardstock '+level(p)+'">● '+esc(stockText(p))+'</div><div class="cardprice"><small>UZS</small>'+money(p.price)+'<div class="currency-note">≈ '+productUsd(p)+'</div></div></article>').join(""):'<div class="empty">Mahsulot topilmadi.</div>'
+}
+function cart(){return state.cart||(state.cart=[])}
+function renderCart(){
+  let c=cart(),count=c.length;
+  let total=c.reduce((n,i)=>n+i.price*i.qty,0);
+  $("#cartCount").textContent=count;
+  $("#cartCount").setAttribute("aria-label",count+" xil mahsulot savatchada");
+  $("#cartTotal").textContent=money(total)+" UZS";
+  $("#cartTotalUsd").textContent="$"+(total/state.rate).toFixed(2);
+  $("#cartItems").innerHTML=c.length?c.map(i=>'<div class="cartitem"><div><div class="cartname">'+esc(i.name)+'</div><div class="cartprice">'+money(i.price)+' × '+i.qty+' = '+money(i.price*i.qty)+' UZS <small>(≈ '+productUsd(i)+')</small></div></div><div class="qty"><button data-qty="'+esc(i.id)+'" data-delta="-1">−</button><span>'+i.qty+'</span><button data-qty="'+esc(i.id)+'" data-delta="1">+</button></div></div>').join(""):'<div class="cartempty"><div><div style="font-size:27px;margin-bottom:8px">🛒</div>Savatcha bo\'sh<br><small>Mahsulot qo\'shish uchun ustiga bosing</small></div></div>'
+}
+function dateText(value){let d=new Date(value);return Number.isNaN(d.getTime())?"Sana noma'lum":new Intl.DateTimeFormat("uz-UZ",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d)}
+function renderSettingsHistory(){
+  let sales=state.sales.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
+  $("#settingsHistoryCount").textContent=sales.length+" ta chek";
+  $("#settingsHistoryList").innerHTML=sales.length?sales.map(s=>'<div class="settings-history-item"><div><b>#'+esc(s.id)+"</b><span>"+esc(s.customer||"Mijoz")+"</span></div><div><b>"+money(s.total)+" UZS</b><span>"+esc(dateText(s.date))+"</span></div></div>").join(""):'<div class="settings-history-empty">Sotuv tarixi hali bo‘sh.</div>'
+}
+function matchesDate(s,mode){let t=new Date(s.date).getTime(),now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();if(mode==="today")return t>=start;if(mode==="yesterday")return t>=start-86400000&&t<start;if(mode==="week")return t>=now.getTime()-7*86400000;if(mode==="month")return t>=now.getTime()-30*86400000;return true}
+function renderHistory(){
+  let sales=state.sales.filter(s=>s.payment!=="Nasiya");
+  let revenue=sales.reduce((n,s)=>n+Number(s.total||0),0),profit=sales.reduce((n,s)=>n+Number(s.profit||0),0);
+  $("#receiptCount").textContent=sales.length+" ta chek";
+  $("#revenue").innerHTML=money(revenue)+" <small>UZS</small>";
+  $("#revenueUsd").textContent="$"+(revenue/state.rate).toFixed(2);
+  $("#profit").innerHTML=(profit>=0?"+":"")+money(profit)+" <small>UZS</small>";
+  let q=$("#historySearch").value.trim().toLocaleLowerCase(),pay=$("#paymentFilter").value,date=$("#dateFilter").value;
+  let list=sales.filter(s=>{
+    let text=[s.id,s.customer,s.payment,...(s.items||[]).map(i=>i.name)].join(" ").toLocaleLowerCase();
+    return(!q||text.includes(q))&&(pay==="all"||s.payment===pay)&&matchesDate(s,date)
+  });
+  let sort=$("#sortFilter").value;
+  list.sort((a,b)=>sort==="old"?new Date(a.date)-new Date(b.date):sort==="high"?b.total-a.total:sort==="low"?a.total-b.total:new Date(b.date)-new Date(a.date));
+  $("#historyRows").innerHTML=list.map(s=>'<tr><td><span class="tag">#'+esc(s.id)+'</span></td><td>'+esc(dateText(s.date))+'</td><td><span class="pname">'+esc(s.customer||"Mijoz")+'</span></td><td>'+(s.items||[]).map(i=>esc(i.name)+" × "+money(i.qty)).join("<br>")+'</td><td><span class="tag">'+esc(s.payment)+'</span></td><td><span class="pname">'+money(s.total)+' UZS</span></td><td><button class="small" data-receipt="'+esc(s.id)+'">Chek</button></td></tr>').join("");
+  $("#historyEmpty").hidden=list.length>0
+}
+function renderPriceConversion(){let value=$("#formPrice").value,amount=Number(value),currency=$("#formPriceCurrency").value;if(value===""||!Number.isFinite(amount)){$("#priceConversion").textContent="";return}let uzs=currency==="USD"?amount*state.rate:amount;$("#priceConversion").textContent=currency==="USD"?"≈ "+money(uzs)+" UZS":"≈ $"+usd(uzs)}
+function openModal(p){
+  $("#productForm").reset();
+  $("#editId").value=p?p.id:"";
+  $("#modalTitle").textContent=p?"Mahsulotni tahrirlash":"Mahsulot qo'shish";
+  $("#formCategory").innerHTML=cats.map(c=>'<option>'+esc(c)+'</option>').join("");
+  $("#formPriceCurrency").value="UZS";
+  $("#formPriceCurrency").dataset.previousCurrency="UZS";
+  $("#formPrice").step="1";
+  if(p){
+    $("#formName").value=p.name;$("#formCategory").value=p.category;$("#formUnit").value=p.unit||"dona";
+    let currency=p.priceCurrency==="USD"&&Number.isFinite(p.priceUsd)?"USD":"UZS";
+    $("#formPriceCurrency").value=currency;$("#formPriceCurrency").dataset.previousCurrency=currency;$("#formPrice").step=currency==="USD"?"0.01":"1";
+    $("#formPrice").value=currency==="USD"?p.priceUsd:p.price;$("#formCost").value=p.cost;$("#formStock").value=p.stock;$("#formThreshold").value=p.threshold
+  }else{$("#formStock").value=0;$("#formThreshold").value=10}
+  renderPriceConversion();$("#modal").classList.add("open");$("#formName").focus()
+}
+function showReceipt(s){let paid=s.payment==="Nasiya"?paidAmount(s):0;let text=["PROSANT — SOTUV CHEKI","Chek: #"+s.id,dateText(s.date),"Mijoz: "+(s.customer||"Mijoz"),...(s.phone&&s.payment==="Nasiya"?["Telefon: "+s.phone]:[]),...(s.dueDate&&s.payment==="Nasiya"?["Muddat: "+new Date(s.dueDate+"T00:00:00").toLocaleDateString("uz-UZ")]:[]),...(s.payment==="Nasiya"?["Holati: "+creditStatusText(s),"To‘langan: "+money(paid)+" UZS","Qolgan: "+money(Math.max(0,Number(s.total||0)-paid))+" UZS"]:[]),"To'lov: "+s.payment,"------------------------------",...(s.items||[]).map(i=>i.name+" × "+i.qty+" = "+money(i.price*i.qty)+" UZS"),"------------------------------","JAMI: "+money(s.total)+" UZS"].join("\n");if(!confirm(text+"\n\nChekni chop etishni xohlaysizmi?"))return;let w=window.open("","_blank","width=420,height=650");if(!w)return toast("Chek oynasi bloklandi. Brauzerda popup'ga ruxsat bering.",true);w.document.write("<!doctype html><title>Chek #"+esc(s.id)+"</title><style>body{font:14px monospace;max-width:340px;margin:30px auto;color:#111;white-space:pre-wrap}@media print{button{display:none}}</style><pre>"+esc(text)+"</pre><button onclick='window.print()'>Chop etish</button>");w.document.close()}
+function openQuantity(id){let p=state.products.find(x=>x.id===id);if(!p)return toast("Mahsulot topilmadi.",true);let existing=cart().find(x=>x.id===id),available=p.stock-(existing?existing.qty:0);if(available<=0)return toast("Bu mahsulotning mavjud qoldig'i savatchaga qo'shib bo'lingan.",true);selectedProductId=id;$("#quantityProductId").value=id;$("#quantityProductName").textContent=p.name;$("#quantityAvailable").textContent="Qo'shish mumkin: "+money(available)+" "+p.unit;$("#quantityInput").max=available;$("#quantityInput").value=1;$("#quantityModal").classList.add("open");$("#quantityInput").focus();$("#quantityInput").select()}
+function closeQuantity(){$("#quantityModal").classList.remove("open");selectedProductId=null}
+function addToCart(id,quantity){let p=state.products.find(x=>x.id===id);if(!p||!Number.isInteger(quantity)||quantity<1)return toast("Miqdorni to'g'ri kiriting.",true);let i=cart().find(x=>x.id===id),available=p.stock-(i?i.qty:0);if(quantity>available)return toast("Omborda faqat "+money(Math.max(available,0))+" "+p.unit+" mavjud.",true);if(i)i.qty+=quantity;else cart().push({id:p.id,name:p.name,price:Number(p.price),cost:Number(p.cost),qty:quantity,unit:p.unit,priceCurrency:p.priceCurrency,priceUsd:p.priceUsd});renderCart();toast(money(quantity)+" ta "+p.name+" savatchaga qo'shildi.")}
+function setCartOpen(open){cartOpen=open;$("#page-kassa .layout").classList.toggle("cart-open",open);$("#cartToggle").setAttribute("aria-expanded",String(open));$("#cartToggle").setAttribute("aria-label",open?"Savatchani yopish":"Savatchani ochish")}
+function checkout(){let c=cart();if(!c.length)return toast("Savatchaga avval mahsulot qo'shing.",true);let payment=$("#payment").value,phone=$("#customerPhone").value.trim(),dueDate=$("#customerDueDate").value,paidAmount=payment==="Nasiya"?Number($("#customerPaidAmount").value||0):0;if(payment==="Nasiya"&&(phone===""||dueDate===""))return toast("Nasiya uchun telefon raqam va muddat kiriting.",true);let total=c.reduce((n,i)=>n+i.price*i.qty,0);if(payment==="Nasiya"&&(!Number.isFinite(paidAmount)||paidAmount<0||paidAmount>total))return toast("Qisman to‘langan summa jami to‘lovdan oshmasligi va manfiy bo‘lmasligi kerak.",true);for(let i of c){let p=state.products.find(x=>x.id===i.id);if(!p||p.stock<i.qty)return toast((p?p.name:i.name)+" uchun qoldiq yetarli emas.",true)}let sale={id:String(Date.now()).slice(-8),date:new Date().toISOString(),customer:$("#customer").value.trim(),phone:payment==="Nasiya"?phone:"",dueDate:payment==="Nasiya"?dueDate:"",paidAmount,payment,total,paid:paidAmount>=total,profit:c.reduce((n,i)=>n+(i.price-i.cost)*i.qty,0),items:c.map(i=>({...i}))};c.forEach(i=>state.products.find(p=>p.id===i.id).stock-=i.qty);state.sales.push(sale);state.cart=[];$("#customer").value="";$("#customerPhone").value="";$("#customerDueDate").value="";$("#customerPaidAmount").value="0";save();render();toast("Sotuv saqlandi. Chek #"+sale.id);showReceipt(sale)}
+function exportCsv(){let rows=[["Chek","Sana","Mijoz","Telefon","Muddat","Mahsulotlar","To'lov turi","Summa UZS"]];state.sales.forEach(s=>rows.push([s.id,dateText(s.date),s.customer||"Mijoz",s.phone||"",s.dueDate||"",(s.items||[]).map(i=>i.name+" x "+i.qty).join("; "),s.payment,s.total]));let csv="\uFEFF"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n"),link=document.createElement("a"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));link.href=url;link.download="prosant-sotuvlar-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)}
+$$(".nav button").forEach(b=>b.onclick=()=>{$$(".nav button").forEach(x=>x.classList.toggle("active",x===b));$$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+b.dataset.page));setCartOpen(false)});
+$("#cartToggle").onclick=()=>{if(!$("#page-kassa").classList.contains("active")){$$(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="kassa"));$$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-kassa"))}setCartOpen(!cartOpen)};
+$("#cartClose").onclick=()=>setCartOpen(false);
+$("#stockSearch").oninput=renderStock;$("#posSearch").oninput=renderPos;$("#historySearch").oninput=renderHistory;$("#creditSearch").oninput=renderCredit;$("#creditSort").onchange=renderCredit;["dateFilter","paymentFilter","sortFilter"].forEach(id=>$("#"+id).onchange=renderHistory);
+$("#stockCategories").onclick=e=>{let b=e.target.closest("button");if(!b)return;if(b.hasAttribute("data-low")){lowOnly=!lowOnly;stockCat="Barchasi"}else{stockCat=b.dataset.cat;lowOnly=false}renderStock()};
+$("#posCategories").onclick=e=>{let b=e.target.closest("[data-cat]");if(b){posCat=b.dataset.cat;renderPos()}};
+$("#posProducts").onclick=e=>{let b=e.target.closest("[data-add]");if(b)openQuantity(b.dataset.add)};
+$("#posProducts").onkeydown=e=>{let b=e.target.closest("[data-add]");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openQuantity(b.dataset.add)}};
+$("#cartItems").onclick=e=>{let b=e.target.closest("[data-qty]");if(!b)return;let c=cart(),i=c.find(x=>x.id===b.dataset.qty),d=Number(b.dataset.delta);if(!i)return;if(d>0){let p=state.products.find(x=>x.id===i.id);if(!p||i.qty>=p.stock)return toast("Ombordagi qoldiqdan ortiq qo'shib bo'lmaydi.",true)}i.qty+=d;if(i.qty<=0)state.cart=c.filter(x=>x.id!==i.id);renderCart()};
+$("#checkout").onclick=checkout;$("#clearCart").onclick=()=>{state.cart=[];renderCart()};$("#addProduct").onclick=()=>openModal(null);
+$("#payment").onchange=()=>{
+  let credit=$("#payment").value==="Nasiya";
+  $("#creditPhoneWrap").hidden=!credit;
+  $("#creditDueDateWrap").hidden=!credit;
+  $("#creditPaidWrap").hidden=!credit;
+  $("#customerPhone").required=credit;
+  $("#customerDueDate").required=credit;
+  if(credit){
+    if(!$("#customerDueDate").value){let d=new Date();d.setDate(d.getDate()+30);$("#customerDueDate").value=d.toISOString().slice(0,10)}
+    $("#customerPaidAmount").value="0";
+    $("#customerPhone").focus();
+  }
+};
+$("#modal").onclick=e=>{if(e.target===$("#modal")||e.target.closest("[data-close]"))$("#modal").classList.remove("open")};document.onkeydown=e=>{if(e.key==="Escape"){$("#modal").classList.remove("open");$("#rateModal").classList.remove("open")}};
+$("#quantityModal").onclick=e=>{if(e.target===$("#quantityModal")||e.target.closest("[data-close-quantity]"))closeQuantity()};
+$("#quantityForm").onsubmit=e=>{e.preventDefault();let quantity=Number($("#quantityInput").value);if(!selectedProductId||!Number.isInteger(quantity)||quantity<1||quantity>Number($("#quantityInput").max))return toast("Miqdorni to'g'ri kiriting.",true);let id=selectedProductId;closeQuantity();addToCart(id,quantity)};
+$$("[data-quantity-step]").forEach(b=>b.onclick=()=>{let input=$("#quantityInput"),max=Number(input.max),value=Number(input.value)||1;input.value=Math.max(1,Math.min(max,value+Number(b.dataset.quantityStep)))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeQuantity();setCartOpen(false)}});
+$("#formPrice").oninput=renderPriceConversion;
+$("#formPriceCurrency").onchange=e=>{
+  let select=e.target,previous=select.dataset.previousCurrency||"UZS",next=select.value,value=Number($("#formPrice").value);
+  if($("#formPrice").value!==""&&Number.isFinite(value)){
+    if(previous==="UZS"&&next==="USD")$("#formPrice").value=(value/state.rate).toFixed(2);
+    else if(previous==="USD"&&next==="UZS")$("#formPrice").value=String(Math.round(value*state.rate))
+  }
+  select.dataset.previousCurrency=next;$("#formPrice").step=next==="USD"?"0.01":"1";renderPriceConversion()
+};
+$("#productForm").onsubmit=e=>{
+  e.preventDefault();
+  let id=$("#editId").value,enteredPrice=Number($("#formPrice").value),currency=$("#formPriceCurrency").value;
+  let data={name:$("#formName").value.trim(),category:$("#formCategory").value,unit:$("#formUnit").value,price:currency==="USD"?Math.round(enteredPrice*state.rate):enteredPrice,priceCurrency:currency,priceUsd:currency==="USD"?enteredPrice:null,cost:Number($("#formCost").value||0),stock:Number($("#formStock").value||0),threshold:Number($("#formThreshold").value||0)};
+  if(!data.name||Object.values(data).some(x=>typeof x==="number"&&(!Number.isFinite(x)||x<0)))return toast("Maydonlarni to'g'ri to'ldiring.",true);
+  if(id){
+    let p=state.products.find(x=>x.id===id);if(!p)return toast("Mahsulot topilmadi.",true);
+    Object.assign(p,data);cart().forEach(i=>{if(i.id===id)Object.assign(i,{name:data.name,price:data.price,cost:data.cost,priceCurrency:data.priceCurrency,priceUsd:data.priceUsd})});toast("Mahsulot yangilandi.")
+  }else{data.id="p"+Date.now().toString(36);state.products.push(data);toast("Yangi mahsulot qo'shildi.")}
+  save();$("#modal").classList.remove("open");render()
+};
+$("#stockRows").onclick=e=>{let edit=e.target.closest("[data-edit]"),restock=e.target.closest("[data-restock]"),del=e.target.closest("[data-delete]");if(edit){let p=state.products.find(x=>x.id===edit.dataset.edit);if(p)openModal(p)}if(restock){let p=state.products.find(x=>x.id===restock.dataset.restock);if(!p)return;let raw=prompt(p.name+" — omborga nechta "+p.unit+" kirim qilamiz?","10");if(raw===null)return;let n=Number(raw);if(!Number.isInteger(n)||n<=0)return toast("Ijobiy butun son kiriting.",true);p.stock+=n;save();render();toast(n+" "+p.unit+" kirim qilindi.")}if(del){let p=state.products.find(x=>x.id===del.dataset.delete);if(!p||!confirm('"'+p.name+'" mahsulotini o\'chirishni tasdiqlaysizmi?'))return;state.products=state.products.filter(x=>x.id!==p.id);state.cart=cart().filter(x=>x.id!==p.id);save();render();toast("Mahsulot o'chirildi.")}};
+$$("[data-date]").forEach(b=>b.onclick=()=>{$("#dateFilter").value=b.dataset.date;$$("[data-date]").forEach(x=>x.classList.toggle("active",x===b));renderHistory()});
+$("#historyRows").onclick=e=>{let b=e.target.closest("[data-receipt]");if(b){let s=state.sales.find(x=>x.id===b.dataset.receipt);if(s)showReceipt(s)}};
+$("#creditRows").onclick=e=>{
+  let receipt=e.target.closest("[data-credit-receipt]");
+  let pay=e.target.closest("[data-credit-pay]");
+  if(receipt){let s=state.sales.find(x=>x.id===receipt.dataset.creditReceipt);if(s)showReceipt(s)}
+  if(pay){
+    let s=state.sales.find(x=>x.id===pay.dataset.creditPay);
+    if(!s)return;
+    let remaining=Math.max(0,Number(s.total||0)-paidAmount(s));
+    let raw=prompt("To‘lov summasini kiriting (qolgan qarz: "+money(remaining)+" UZS):",String(remaining));
+    if(raw===null)return;
+    let amount=Number(String(raw).replace(/\s/g,""));
+    if(!Number.isFinite(amount)||amount<=0||amount>remaining)return toast("To‘lov summasi noto‘g‘ri.",true);
+    s.paidAmount=paidAmount(s)+amount;
+    if(s.paidAmount>=s.total)s.paid=true;
+    save();render();
+    toast(creditStatusText(s)+": "+money(s.paidAmount)+" UZS");
+  }
+};
+$$("[data-credit-filter]").forEach(b=>b.onclick=()=>{
+  creditFilter=b.dataset.creditFilter;
+  $$("[data-credit-filter]").forEach(x=>x.classList.toggle("active",x===b));
+  renderCredit();
+});
+$("#export").onclick=exportCsv;
+function updateRatePreview(){let n=Number($("#rateInput").value);$("#ratePreview").textContent=Number.isFinite(n)&&n>0?"$1 = "+money(n)+" UZS":"";updateCurrencyCalculator()}
+function updateCurrencyCalculator(){let dollars=Number($("#dollarInput").value),rate=Number($("#rateInput").value);$("#sumOutput").value=Number.isFinite(dollars)&&dollars>=0&&Number.isFinite(rate)&&rate>0?money(dollars*rate)+" UZS":""}
+$("#rate").onclick=()=>{$("#rateInput").value=String(state.rate);updateRatePreview();renderSettingsHistory();$("#rateModal").classList.add("open");$("#rateInput").focus();$("#rateInput").select()};
+$("#rateInput").oninput=updateRatePreview;
+$("#dollarInput").oninput=updateCurrencyCalculator;
+$("#rateModal").onclick=e=>{if(e.target===$("#rateModal")||e.target.closest("[data-close-rate]"))$("#rateModal").classList.remove("open")};
+$("#rateForm").onsubmit=e=>{e.preventDefault();let n=Number($("#rateInput").value);if(!Number.isFinite(n)||n<=0)return toast("Valyuta kursini to'g'ri kiriting.",true);state.rate=n;state.products.forEach(p=>{if(p.priceCurrency==="USD"&&Number.isFinite(p.priceUsd))p.price=Math.round(p.priceUsd*n)});cart().forEach(i=>{let p=state.products.find(x=>x.id===i.id);if(p)Object.assign(i,{name:p.name,price:p.price,cost:p.cost,priceCurrency:p.priceCurrency,priceUsd:p.priceUsd})});save();$("#rateModal").classList.remove("open");render();toast("Valyuta kursi yangilandi.")};
+async function hashSettingsPassword(password){
+  const bytes=new TextEncoder().encode(password);
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function loadBusinessSettings(){
+  try{const response=await fetch("/api/business");if(response.ok)return await response.json()}catch(error){console.error(error)}
+  return {users:[],devices:[],invites:[]};
+}
+async function saveBusinessSettings(business){
+  await fetch("/api/business",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(business)});
+}
+function escHtml(value){return esc(value)}
+async function renderAdminSettings(){
+  const current=JSON.parse(localStorage.getItem("prosant-device-account-v1")||"null");
+  const isOwner=current&&current.role==="owner";
+  $$(".settings-admin").forEach(section=>section.hidden=!isOwner);
+  if(!isOwner)return;
+  const business=await loadBusinessSettings();
+  const staff=business.users.filter(u=>u.role!=="owner");
+  $("#staffCount").textContent=staff.length+" ta xodim";
+  $("#staffList").innerHTML=staff.length?staff.map(u=>'<div class="settings-list-item"><div><b>'+escHtml(u.firstName+" "+u.lastName)+'</b><span>'+escHtml(u.phone)+" · "+(u.role==="manager"?"Menejer":"Ishchi hodim")+'</span></div><button type="button" data-remove-staff="'+escHtml(u.id)+'">O‘chirish</button></div>').join(""):'<div class="settings-history-empty">Xodimlar hali qo‘shilmagan.</div>';
+  $$("[data-remove-staff]").forEach(button=>button.onclick=async()=>{
+    const data=await loadBusinessSettings();
+    data.users=data.users.filter(u=>u.id!==button.dataset.removeStaff);
+    await saveBusinessSettings(data);
+    renderAdminSettings();
+  });
+  $("#deviceCount").textContent=business.devices.length+" ta qurilma";
+  $("#deviceList").innerHTML=business.devices.length?business.devices.map(d=>'<div class="settings-list-item"><div><b>'+escHtml(d.name||"Qurilma")+'</b><span>'+escHtml(d.id.slice(0,8))+'</span></div><button type="button" data-remove-device="'+escHtml(d.id)+'">Ulashni olib tashlash</button></div>').join(""):'<div class="settings-history-empty">Qurilmalar yo‘q.</div>';
+  $$("[data-remove-device]").forEach(button=>button.onclick=async()=>{
+    const data=await loadBusinessSettings();
+    data.devices=data.devices.filter(d=>d.id!==button.dataset.removeDevice);
+    await saveBusinessSettings(data);
+    renderAdminSettings();
+  });
+}
+$("#staffSubmit").onclick=async()=>{
+  const name=$("#staffName").value.trim();
+  const phone=$("#staffPhone").value.replace(/\D/g,"");
+  const password=$("#staffPassword").value;
+  const role=$("#staffRole").value;
+  if(name.length<2||phone.length<9||password.length<6)return toast("Xodim ma'lumotlari noto'g'ri.",true);
+  const business=await loadBusinessSettings();
+  if(business.users.some(u=>u.phone===phone))return toast("Bu telefon raqami band.",true);
+  const parts=name.split(/\s+/);
+  business.users.push({id:"user-"+Date.now(),firstName:parts.shift(),lastName:parts.join(" ")||"",phone,passwordHash:await hashSettingsPassword(password),role,active:true,createdAt:new Date().toISOString()});
+  await saveBusinessSettings(business);
+  $("#staffName").value="";
+  $("#staffPhone").value="";
+  $("#staffPassword").value="";
+  $("#staffRole").value="employee";
+  renderAdminSettings();
+  toast("Hodim qo‘shildi.");
+};
+$("#addCurrentDevice").onclick=async()=>{
+  const id=localStorage.getItem("prosant-device-id-v1");
+  if(!id)return;
+  const business=await loadBusinessSettings();
+  if(!business.devices.some(d=>d.id===id)){
+    business.devices.push({id,name:"Joriy qurilma",addedAt:new Date().toISOString()});
+    await saveBusinessSettings(business);
+  }
+  renderAdminSettings();
+  toast("Joriy qurilma ulandi.");
+};
+$("#theme").onclick=()=>{state.dark=!state.dark;save();render()};$("#notice").onclick=()=>toast("Hozircha yangi bildirishnomalar yo'q.");$("#settings").onclick=()=>{$("#rateInput").value=String(state.rate);updateRatePreview();renderSettingsHistory();renderAdminSettings();$("#rateModal").classList.add("open");$("#dollarInput").value=1;updateCurrencyCalculator();$("#rateInput").focus();$("#rateInput").select()};
+$("#openHistoryFromSettings").onclick=()=>{$("#rateModal").classList.remove("open");$$(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="tarix"));$$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-tarix"));setCartOpen(false)};
+fetch("/api/sales").then(r=>r.ok?r.json():[]).then(serverSales=>{
+  if(Array.isArray(serverSales)){
+    let merged=new Map(serverSales.map(s=>[s.id,s]));
+    state.sales.forEach(s=>{if(!merged.has(s.id))merged.set(s.id,s)});
+    state.sales=Array.from(merged.values());
+    save();
+  }
+}).finally(()=>render());
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((error) => {
+      console.error("Service worker ro'yxatdan o'tmadi:", error);
+    });
+  });
+}
+</script>
+</body>
+</html>

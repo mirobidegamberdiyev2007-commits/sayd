@@ -1,0 +1,16 @@
+{
+  "name": "ProSant — Kassa & POS",
+  "short_name": "ProSant",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1324",
+  "theme_color": "#101a30",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
