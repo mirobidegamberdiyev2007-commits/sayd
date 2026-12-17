@@ -212,7 +212,7 @@
     document.body.classList.add("body-locked");
     let hasOwner = true;
     try {
-      const r = await nativeFetch("/api/status");
+      const r = await nativeFetch(apiUrl("/api/status"));
       if (r.ok) hasOwner = (await r.json()).hasOwner;
     } catch {}
     hasOwner ? viewLogin() : viewRegister(true);
