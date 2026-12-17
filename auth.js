@@ -4,6 +4,8 @@
   const authScreen = document.getElementById("authScreen");
   const card = authScreen.querySelector(".auth-card");
   const nativeFetch = window.fetch.bind(window);
+  const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:4173" : "";
+  const apiUrl = url => url.startsWith("/api/") ? API_BASE + url : url;
   const isAuthApi = url => /^\/api\/(login|register|status)/.test(url);
 
   const getAccount = () => { try { return JSON.parse(localStorage.getItem(DEVICE_KEY) || "null"); } catch { return null; } };
@@ -23,18 +25,21 @@
   // Barcha /api/ so'rovlariga token qo'shadi
   window.fetch = async (input, init = {}) => {
     const url = typeof input === "string" ? input : input.url;
+    const requestUrl = apiUrl(url);
     const acc = getAccount();
     if (url.startsWith("/api/") && !isAuthApi(url) && acc && acc.token) {
       init = {...init, headers: {...(init.headers || {}), Authorization: "Bearer " + acc.token}};
     }
-    const res = await nativeFetch(input, init);
+    const res = typeof input === "string"
+      ? await nativeFetch(requestUrl, init)
+      : await nativeFetch(new Request(requestUrl, input), init);
     if (res.status === 401 && url.startsWith("/api/") && !isAuthApi(url) && acc && acc.token) logout();
     return res;
   };
 
   async function post(path, body) {
     try {
-      const r = await nativeFetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      const r = await nativeFetch(apiUrl(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
       let data = {};
       try { data = await r.json(); } catch {}
       return {ok: r.ok, data};

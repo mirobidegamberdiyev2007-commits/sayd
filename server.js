@@ -167,7 +167,12 @@ async function readJson(request) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 }
 function send(response, status, data) {
-  response.writeHead(status, {"Content-Type": "application/json"});
+  response.writeHead(status, {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+  });
   response.end(JSON.stringify(data));
 }
 const digits = v => String(v || "").replace(/\D/g, "");
@@ -178,6 +183,7 @@ async function handleApi(request, response, url) {
   const m = request.method;
 
   try {
+    if (m === "OPTIONS") return send(response, 204, {});
     if (p === "/api/status" && m === "GET") {
       const business = readBusiness();
       return send(response, 200, {hasOwner: business.users.some(u => u.role === "owner"), storeName: business.name});
