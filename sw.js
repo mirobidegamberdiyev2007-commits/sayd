@@ -1,6 +1,7 @@
 "use strict";
 
-const CACHE_NAME = "prosant-app-v4";
+const { CACHE_NAME } = require("./CACHE_NAME");
+
 const APP_SHELL = [
   "./",
   "./index.html",
