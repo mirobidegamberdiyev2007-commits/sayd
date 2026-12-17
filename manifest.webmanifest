@@ -1,6 +1,6 @@
 {
-  "name": "ProSant — Kassa & POS",
-  "short_name": "ProSant",
+  "name": "ProSant — Umumiy kassa & POS",
+  "short_name": "ProSant POS",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0b1324",
