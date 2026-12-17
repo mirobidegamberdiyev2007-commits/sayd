@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "prosant-app-v8";
+const CACHE_NAME = "prosant-app-v9";
 
 const APP_SHELL = [
   "./",

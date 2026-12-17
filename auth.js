@@ -4,13 +4,16 @@
   const authScreen = document.getElementById("authScreen");
   const card = authScreen.querySelector(".auth-card");
   const nativeFetch = window.fetch.bind(window);
-  const API_BASE = window.location.port === "5500" ? "http://127.0.0.1:4173" : "";
+  const apiScheme = new URLSearchParams(window.location.search).get("apiScheme") === "https" ? "https:" : window.location.protocol;
+  const API_BASE = window.location.port === "5500" ? apiScheme + "//" + window.location.hostname + ":4173" : "";
   const apiUrl = url => url.startsWith("/api/") ? API_BASE + url : url;
-  const isAuthApi = url => /^\/api\/(login|register|status)/.test(url);
 
-  const getAccount = () => { try { return JSON.parse(localStorage.getItem(DEVICE_KEY) || "null"); } catch { return null; } };
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-  function logout() { localStorage.removeItem(DEVICE_KEY); location.reload(); }
+  async function logout() {
+    localStorage.removeItem(DEVICE_KEY);
+    try { await nativeFetch(apiUrl("/api/logout"), {method: "POST", credentials: "include"}); } catch {}
+    location.reload();
+  }
 
   function notify(message, error = false) {
     const el = document.getElementById("toast");
@@ -22,24 +25,19 @@
     notify.t = setTimeout(() => el.classList.remove("show"), 3200);
   }
 
-  // Barcha /api/ so'rovlariga token qo'shadi
+  // API requests use the HttpOnly session cookie; bearer tokens are not stored by the client.
   window.fetch = async (input, init = {}) => {
     const url = typeof input === "string" ? input : input.url;
     const requestUrl = apiUrl(url);
-    const acc = getAccount();
-    if (url.startsWith("/api/") && !isAuthApi(url) && acc && acc.token) {
-      init = {...init, headers: {...(init.headers || {}), Authorization: "Bearer " + acc.token}};
-    }
-    const res = typeof input === "string"
-      ? await nativeFetch(requestUrl, init)
-      : await nativeFetch(new Request(requestUrl, input), init);
-    if (res.status === 401 && url.startsWith("/api/") && !isAuthApi(url) && acc && acc.token) logout();
-    return res;
+    if (url.startsWith("/api/")) init = {...init, credentials: "include"};
+    return typeof input === "string"
+      ? nativeFetch(requestUrl, init)
+      : nativeFetch(new Request(requestUrl, input), init);
   };
 
   async function post(path, body) {
     try {
-      const r = await nativeFetch(apiUrl(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      const r = await window.fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
       let data = {};
       try { data = await r.json(); } catch {}
       return {ok: r.ok, data};
@@ -76,7 +74,7 @@
       '<div class="field"><label for="rLast">Familiyasi *</label><input id="rLast" autocomplete="family-name" required maxlength="40"></div></div>' +
       '<div class="field"><label for="rPhone">Telefon raqami *</label><input id="rPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" required></div>' +
       '<div class="field"><label for="rStore">Dukon nomi *</label><input id="rStore" autocomplete="organization" placeholder="Masalan: PROSANT" required maxlength="80"></div>' +
-      '<input id="rPass" type="hidden" value="mirobid2007">' +
+      '<div class="field"><label for="rPass">Parol *</label><input id="rPass" type="password" autocomplete="new-password" minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" title="Kamida 8 belgi, katta-kichik harf va raqam kiriting." required><small>Kamida 8 belgi, katta-kichik harf va raqam.</small></div>' +
       '<button class="primary auth-submit" type="submit">' + (first ? "Ro‘yxatdan o‘tish" : "So‘rov yuborish") + '</button>' +
       (first ? "" : link("toLogin", "Hisobim bor — kirish")) + '</form>' + errorBox;
     const back = document.getElementById("toLogin");
@@ -102,8 +100,28 @@
     clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
       const {data} = await post("/api/login", {phone, password});
-      if (data.token || data.status === "rejected") { clearInterval(pollTimer); handleLogin(data, phone, password); }
+      if (data.user || data.status === "rejected") { clearInterval(pollTimer); handleLogin(data, phone, password); }
     }, 5000);
+  }
+
+  function viewPasswordChange() {
+    card.innerHTML = brand + '<form class="auth-form" id="passwordChangeForm"><h1>Parolni yangilang</h1><p>Davom etish uchun yangi, kuchli parol tanlang.</p>' +
+      '<div class="field"><label for="currentPassword">Joriy parol</label><input id="currentPassword" type="password" autocomplete="current-password" required></div>' +
+      '<div class="field"><label for="newPassword">Yangi parol</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" title="Kamida 8 belgi, katta-kichik harf va raqam kiriting." required></div>' +
+      '<div class="field"><label for="confirmPassword">Yangi parolni tasdiqlang</label><input id="confirmPassword" type="password" autocomplete="new-password" required></div>' +
+      '<button class="primary auth-submit" type="submit">Parolni saqlash</button></form>' + errorBox;
+    document.getElementById("passwordChangeForm").onsubmit = async e => {
+      e.preventDefault();
+      showError("");
+      const newPassword = document.getElementById("newPassword").value;
+      if (newPassword !== document.getElementById("confirmPassword").value) return showError("Yangi parollar mos emas.");
+      const {ok, data} = await post("/api/password/change", {
+        currentPassword: document.getElementById("currentPassword").value,
+        newPassword
+      });
+      if (!ok) return showError(data.error || "Xatolik yuz berdi.");
+      openApp(data.user);
+    };
   }
 
   function viewRejected() {
@@ -112,9 +130,10 @@
   }
 
   function handleLogin(data, phone, password) {
-    if (data.token) {
-      localStorage.setItem(DEVICE_KEY, JSON.stringify({...data.user, token: data.token}));
-      location.reload();
+    if (data.user) {
+      localStorage.removeItem(DEVICE_KEY);
+      if (data.mustChangePassword) viewPasswordChange();
+      else openApp(data.user);
     } else if (data.status === "pending") viewPending(phone, password);
     else if (data.status === "rejected") viewRejected();
     else showError(data.error || "Xatolik yuz berdi.");
@@ -122,6 +141,8 @@
 
   // ---------- Ilova ochilgandan keyin ----------
   function openApp(account) {
+    window.prosantAccount = account;
+    window.dispatchEvent(new CustomEvent("prosant-authenticated", {detail: account}));
     document.body.classList.remove("body-locked");
     authScreen.classList.add("hidden");
     if (account.role === "employee") {
@@ -130,6 +151,8 @@
     } else if (account.role === "manager") {
       document.querySelectorAll(".nav button").forEach(b => { if (b.dataset.page === "tovarlar") b.hidden = true; });
     }
+    const oldLogout = document.querySelector(".tools [aria-label='Chiqish']");
+    if (oldLogout) oldLogout.remove();
     const out = document.createElement("button");
     out.className = "icon";
     out.title = "Chiqish";
@@ -206,13 +229,20 @@
 
   // ---------- Boshlash ----------
   (async () => {
-    const account = getAccount();
-    if (account && account.token) return openApp(account);
     localStorage.removeItem(DEVICE_KEY);
     document.body.classList.add("body-locked");
+    try {
+      const me = await window.fetch("/api/me");
+      if (me.ok) {
+        const data = await me.json();
+        if (data.mustChangePassword) viewPasswordChange();
+        else openApp(data.user);
+        return;
+      }
+    } catch {}
     let hasOwner = true;
     try {
-      const r = await nativeFetch(apiUrl("/api/status"));
+      const r = await window.fetch("/api/status");
       if (r.ok) hasOwner = (await r.json()).hasOwner;
     } catch {}
     hasOwner ? viewLogin() : viewRegister(true);

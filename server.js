@@ -1,4 +1,5 @@
 const http = require("http");
+const https = require("https");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -11,7 +12,14 @@ const salesFile = path.join(dataDir, "sales.json");
 const businessFile = path.join(dataDir, "business.json");
 const sessionsFile = path.join(dataDir, "sessions.json");
 const port = Number(process.env.PORT || 4173);
-const host = process.env.HOST || "0.0.0.0";
+const host = process.env.HOST || "127.0.0.1";
+// Set both TLS_KEY_FILE and TLS_CERT_FILE to enable HTTPS (for example, with locally trusted certificates).
+const tlsKeyFile = process.env.TLS_KEY_FILE;
+const tlsCertFile = process.env.TLS_CERT_FILE;
+if (!!tlsKeyFile !== !!tlsCertFile) throw new Error("TLS_KEY_FILE va TLS_CERT_FILE birgalikda sozlanishi kerak");
+const secureTransport = !!tlsKeyFile;
+const cookieName = "prosant_session";
+const allowedOrigins = new Set(["http://127.0.0.1:5500", "http://localhost:5500"]);
 
 // Faqat shu fayllar saytdan ochiladi (business.json, sales.json, .env yopiq)
 const PUBLIC_FILES = new Set(["index.html", "style.css", "icon.svg", "manifest.webmanifest", "sw.js", "auth.js"]);
@@ -57,7 +65,7 @@ function hashPassword(password) {
   return "s:" + salt + ":" + hash;
 }
 function verifyPassword(password, stored) {
-  if (!stored) return false;
+  if (typeof stored !== "string" || !stored || String(password).length > 256) return false;
   if (stored.startsWith("s:")) {
     const [, salt, hash] = stored.split(":");
     const test = crypto.scryptSync(String(password), salt, 64);
@@ -66,7 +74,15 @@ function verifyPassword(password, stored) {
   }
   // eski versiyadagi SHA-256 hash
   const legacy = crypto.createHash("sha256").update(String(password)).digest("hex");
-  return legacy === stored;
+  return legacy.length === stored.length && crypto.timingSafeEqual(Buffer.from(legacy), Buffer.from(stored));
+}
+function strongPassword(password) {
+  return password.length >= 8 && password.length <= 256 &&
+    /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password);
+}
+function verifyLegacyStaffPassword(password, stored) {
+  const digest = crypto.createHash("sha256").update(String(password)).digest("hex");
+  return verifyPassword(digest, stored);
 }
 
 // ---------- Sessiyalar ----------
@@ -83,9 +99,24 @@ function createSession(userId) {
   writeJsonFile(sessionsFile, sessions);
   return token;
 }
-function authUser(request) {
+function cookieHeader(token, clear = false) {
+  return cookieName + "=" + (clear ? "" : encodeURIComponent(token)) +
+    "; Path=/; HttpOnly; SameSite=Strict" + (secureTransport ? "; Secure" : "") +
+    (clear ? "; Max-Age=0" : "; Max-Age=" + SESSION_DAYS * 86400);
+}
+function requestToken(request) {
+  const cookies = String(request.headers.cookie || "").split(";");
+  for (const cookie of cookies) {
+    const [name, ...parts] = cookie.trim().split("=");
+    if (name === cookieName) {
+      try { return decodeURIComponent(parts.join("=")); } catch { return ""; }
+    }
+  }
   const header = request.headers["authorization"] || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  return header.startsWith("Bearer ") ? header.slice(7) : "";
+}
+function authUser(request) {
+  const token = requestToken(request);
   if (!token) return null;
   const session = readSessions()[token];
   if (!session || Date.now() - session.createdAt > SESSION_DAYS * 86400000) return null;
@@ -169,13 +200,76 @@ async function readJson(request) {
 function send(response, status, data) {
   response.writeHead(status, {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
   });
   response.end(JSON.stringify(data));
 }
 const digits = v => String(v || "").replace(/\D/g, "");
+function validateSale(sale) {
+  const fail = message => { throw new Error(message); };
+  if (!sale || typeof sale !== "object" || Array.isArray(sale)) fail("Sotuv ma'lumotlari noto'g'ri.");
+  const id = String(sale.id || "");
+  const date = new Date(sale.date);
+  if (!/^[\w-]{1,80}$/.test(id) || typeof sale.date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(sale.date) ||
+      !Number.isFinite(date.getTime())) fail("Chek raqami yoki sana noto'g'ri.");
+  const payments = ["Naqd", "Karta", "O'tkazma", "Nasiya"];
+  if (!payments.includes(sale.payment) || !Array.isArray(sale.items) || !sale.items.length || sale.items.length > 100) {
+    fail("To'lov turi yoki mahsulotlar noto'g'ri.");
+  }
+  const items = sale.items.map(item => {
+    if (!item || typeof item !== "object" || typeof item.id !== "string" || typeof item.name !== "string") fail("Mahsulot ma'lumoti noto'g'ri.");
+    const qty = Number(item.qty), price = Number(item.price), cost = Number(item.cost);
+    if (!String(item.id || "").trim() || String(item.name || "").trim().length < 1 ||
+        String(item.name).length > 120 || !Number.isSafeInteger(qty) || qty < 1 || qty > 100000 ||
+        !Number.isFinite(price) || price < 0 || price > 1e12 ||
+        !Number.isFinite(cost) || cost < 0 || cost > 1e12) fail("Mahsulot miqdori yoki narxi noto'g'ri.");
+    return {
+      id: String(item.id).slice(0, 100), name: String(item.name).trim().slice(0, 120),
+      category: String(item.category || "").slice(0, 80), unit: String(item.unit || "").slice(0, 30),
+      qty, price, cost
+    };
+  });
+  const total = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const profit = items.reduce((sum, item) => sum + (item.price - item.cost) * item.qty, 0);
+  const suppliedTotal = Number(sale.total), suppliedProfit = Number(sale.profit);
+  if (!Number.isSafeInteger(Math.round(total)) || !Number.isSafeInteger(suppliedTotal) ||
+      Math.round(total) !== suppliedTotal || !Number.isSafeInteger(suppliedProfit) ||
+      Math.round(profit) !== suppliedProfit) fail("Sotuv summasi mahsulotlar qiymatiga mos emas.");
+  const credit = sale.payment === "Nasiya";
+  const paidAmount = credit ? Number(sale.paidAmount || 0) : 0;
+  const dueDate = String(sale.dueDate || "");
+  const dueDateParsed = credit ? new Date(dueDate + "T00:00:00Z") : null;
+  if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > suppliedTotal ||
+      (credit && (!digits(sale.phone) || digits(sale.phone).length < 9 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !Number.isFinite(dueDateParsed.getTime()) ||
+        dueDateParsed.toISOString().slice(0, 10) !== dueDate)) ||
+      (!credit && (sale.phone || sale.dueDate))) fail("Nasiya ma'lumotlari noto'g'ri.");
+  if (sale.customer !== undefined && typeof sale.customer !== "string") fail("Mijoz ma'lumoti noto'g'ri.");
+  if (sale.phone !== undefined && typeof sale.phone !== "string") fail("Telefon raqami noto'g'ri.");
+  return {
+    id, date: date.toISOString(), customer: String(sale.customer || "").trim().slice(0, 120),
+    phone: credit ? digits(sale.phone).slice(0, 20) : "",
+    dueDate: credit ? dueDate : "", payment: sale.payment,
+    paidAmount, paid: credit ? paidAmount >= suppliedTotal : true,
+    total: suppliedTotal, profit: suppliedProfit, items
+  };
+}
+function validateSales(sales) {
+  if (!Array.isArray(sales) || sales.length > 100000) throw new Error("Sotuvlar formati noto'g'ri.");
+  const validated = sales.map(validateSale);
+  const ids = new Set();
+  for (const sale of validated) {
+    if (ids.has(sale.id)) throw new Error("Takrorlangan chek raqami: " + sale.id);
+    ids.add(sale.id);
+  }
+  return validated;
+}
 
 // ---------- API ----------
 async function handleApi(request, response, url) {
@@ -186,7 +280,7 @@ async function handleApi(request, response, url) {
     if (m === "OPTIONS") return send(response, 204, {});
     if (p === "/api/status" && m === "GET") {
       const business = readBusiness();
-      return send(response, 200, {hasOwner: business.users.some(u => u.role === "owner"), storeName: business.name});
+      return send(response, 200, {hasOwner: business.users.some(u => u.role === "owner")});
     }
 
     if (p === "/api/register" && m === "POST") {
@@ -200,8 +294,8 @@ async function handleApi(request, response, url) {
       if (!firstName || !lastName || !storeName || phone.length < 9) {
         return send(response, 400, {error: "Barcha maydonlarni to'g'ri kiriting."});
       }
-      if (password !== "mirobid2007") {
-        return send(response, 400, {error: "Parol mirobid2007 bo'lishi kerak."});
+      if (!strongPassword(password)) {
+        return send(response, 400, {error: "Parol kamida 8 ta belgi, katta va kichik harf hamda raqamni o'z ichiga olishi kerak."});
       }
       const business = readBusiness();
       if (business.users.some(u => u.phone === phone)) {
@@ -210,10 +304,11 @@ async function handleApi(request, response, url) {
       const hasOwner = business.users.some(u => u.role === "owner");
       if (!hasOwner) {
         business.name = storeName;
-        const user = {id: "owner-" + Date.now(), firstName, lastName, phone, passwordHash: hashPassword(password), role: "owner", active: true, createdAt: new Date().toISOString()};
+        const user = {id: "owner-" + Date.now(), firstName, lastName, phone, passwordHash: hashPassword(password), role: "owner", active: true, passwordChangeRequired: false, createdAt: new Date().toISOString()};
         business.users.unshift(user);
         writeBusiness(business);
-        return send(response, 200, {token: createSession(user.id), user: publicUser(user)});
+        response.setHeader("Set-Cookie", cookieHeader(createSession(user.id)));
+        return send(response, 200, {user: publicUser(user), mustChangePassword: false});
       }
       // Egasi bor: so'rov yuboriladi, egasi tasdiqlashi kerak
       business.requests = business.requests.filter(r => r.phone !== phone);
@@ -227,11 +322,20 @@ async function handleApi(request, response, url) {
       const b = await readJson(request);
       const phone = digits(b.phone);
       const password = String(b.password || "");
+      if (password.length > 256) return send(response, 401, {error: "Telefon raqam yoki parol noto'g'ri."});
       const business = readBusiness();
       const user = business.users.find(u => u.phone === phone && u.active !== false);
-      if (user && verifyPassword(password, user.passwordHash)) {
-        if (!user.passwordHash.startsWith("s:")) { user.passwordHash = hashPassword(password); writeBusiness(business); }
-        return send(response, 200, {token: createSession(user.id), user: publicUser(user)});
+      const directPasswordMatch = user && verifyPassword(password, user.passwordHash);
+      const legacyStaffMatch = user && user.role !== "owner" && !directPasswordMatch &&
+        typeof user.passwordHash === "string" && user.passwordHash.startsWith("s:") &&
+        verifyLegacyStaffPassword(password, user.passwordHash);
+      if (user && (directPasswordMatch || legacyStaffMatch)) {
+        if (legacyStaffMatch) user.passwordEncoding = "client-sha256";
+        else if (!user.passwordHash.startsWith("s:")) user.passwordHash = hashPassword(password);
+        user.passwordChangeRequired = legacyStaffMatch || !strongPassword(password);
+        writeBusiness(business);
+        response.setHeader("Set-Cookie", cookieHeader(createSession(user.id)));
+        return send(response, 200, {user: publicUser(user), mustChangePassword: user.passwordChangeRequired});
       }
       const reqItem = business.requests.find(r => r.phone === phone);
       if (reqItem && verifyPassword(password, reqItem.passwordHash)) {
@@ -240,16 +344,71 @@ async function handleApi(request, response, url) {
       return send(response, 401, {error: "Telefon raqam yoki parol noto'g'ri."});
     }
 
+    if (p === "/api/logout" && m === "POST") {
+      const token = requestToken(request);
+      const sessions = readSessions();
+      if (token && sessions[token]) {
+        delete sessions[token];
+        writeJsonFile(sessionsFile, sessions);
+      }
+      response.setHeader("Set-Cookie", cookieHeader("", true));
+      return send(response, 200, {ok: true});
+    }
+
     // ---- Quyidagilar uchun kirish shart ----
     const user = authUser(request);
     if (!user) return send(response, 401, {error: "Kirish talab qilinadi"});
 
+    if (p === "/api/me" && m === "GET") {
+      return send(response, 200, {user: publicUser(user), mustChangePassword: user.passwordChangeRequired === true});
+    }
+    if (p === "/api/password/change" && m === "POST") {
+      const b = await readJson(request);
+      const currentPassword = String(b.currentPassword || "");
+      const newPassword = String(b.newPassword || "");
+      const currentPasswordMatches = user.passwordEncoding === "client-sha256"
+        ? verifyLegacyStaffPassword(currentPassword, user.passwordHash)
+        : verifyPassword(currentPassword, user.passwordHash);
+      if (!currentPasswordMatches) return send(response, 400, {error: "Joriy parol noto'g'ri."});
+      if (!strongPassword(newPassword)) return send(response, 400, {error: "Yangi parol kamida 8 ta belgidan iborat bo‘lib, katta-kichik harf va raqamni o‘z ichiga olishi kerak."});
+      if (currentPassword === newPassword) return send(response, 400, {error: "Yangi parol joriy paroldan farq qilishi kerak."});
+      const business = readBusiness();
+      const storedUser = business.users.find(u => u.id === user.id);
+      if (!storedUser) return send(response, 401, {error: "Kirish talab qilinadi"});
+      storedUser.passwordHash = hashPassword(newPassword);
+      storedUser.passwordChangeRequired = false;
+      delete storedUser.passwordEncoding;
+      writeBusiness(business);
+      return send(response, 200, {ok: true, user: publicUser(storedUser)});
+    }
+    if (user.passwordChangeRequired === true) {
+      return send(response, 403, {error: "Davom etish uchun parolingizni yangilang.", code: "PASSWORD_CHANGE_REQUIRED"});
+    }
     if (p === "/api/sales" && m === "GET") return send(response, 200, readSales());
     if (p === "/api/sales" && m === "POST") {
-      const sales = await readJson(request);
-      if (!Array.isArray(sales)) throw new Error("Sales formati noto'g'ri");
+      if (user.role !== "owner") return send(response, 403, {error: "Sotuvlar tarixini almashtirish faqat egasiga ruxsat etilgan."});
+      const currentSales = readSales();
+      const incomingSales = validateSales(await readJson(request));
+      const sales = incomingSales.map(sale => {
+        const previous = currentSales.find(item => String(item.id) === sale.id);
+        return previous && previous.payment === sale.payment && previous.phone === sale.phone &&
+          previous.dueDate === sale.dueDate && previous.smsSentAt
+          ? {...sale, smsSentAt: previous.smsSentAt} : sale;
+      });
       writeSales(sales);
       send(response, 200, {ok: true});
+      sendOverdueSms();
+      return;
+    }
+    if (p === "/api/sales/append" && m === "POST") {
+      const sale = validateSale(await readJson(request));
+      const sales = readSales();
+      if (sales.some(existing => String(existing.id) === sale.id)) {
+        return send(response, 409, {error: "Bu chek raqami allaqachon mavjud."});
+      }
+      sales.push(sale);
+      writeSales(sales);
+      send(response, 201, {ok: true});
       sendOverdueSms();
       return;
     }
@@ -297,7 +456,10 @@ async function handleApi(request, response, url) {
       const users = incoming.users.filter(u => u.role !== "owner").map(u => {
         const old = current.users.find(x => x.id === u.id);
         if (old) return {...u, passwordHash: old.passwordHash};
-        return {...u, passwordHash: hashPassword(u.passwordHash || "")};
+        const password = String(u.password || "");
+        if (!strongPassword(password)) throw new Error("Xodim paroli kamida 8 ta belgidan iborat bo‘lib, katta-kichik harf va raqamni o‘z ichiga olishi kerak.");
+        const {password: _password, passwordHash: _oldHash, ...safeUser} = u;
+        return {...safeUser, passwordHash: hashPassword(password), passwordChangeRequired: false};
       });
       writeBusiness({name: incoming.name || current.name, users: [...owners, ...users], devices: incoming.devices, invites: incoming.invites || [], requests: current.requests});
       return send(response, 200, {ok: true});
@@ -309,7 +471,27 @@ async function handleApi(request, response, url) {
   }
 }
 
-const server = http.createServer(async (request, response) => {
+function applyCors(request, response) {
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  const protocol = request.socket.encrypted ? "https:" : "http:";
+  let sameOrigin = false;
+  try {
+    const parsed = new URL(origin);
+    sameOrigin = parsed.protocol === protocol && parsed.host === request.headers.host;
+  } catch {}
+  if (!allowedOrigins.has(origin) && !sameOrigin) return false;
+  response.setHeader("Access-Control-Allow-Origin", origin);
+  response.setHeader("Access-Control-Allow-Credentials", "true");
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.setHeader("Vary", "Origin");
+  return true;
+}
+
+const requestHandler = async (request, response) => {
+  if (secureTransport) response.setHeader("Strict-Transport-Security", "max-age=31536000");
+  if (!applyCors(request, response)) return send(response, 403, {error: "Origin ruxsat etilmagan."});
   const url = new URL(request.url, "http://localhost");
   if (url.pathname.startsWith("/api/")) return handleApi(request, response, url);
 
@@ -323,16 +505,33 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(404);
       return response.end("Not found");
     }
+    const nonce = crypto.randomBytes(18).toString("base64");
+    const csp = "default-src 'self'; script-src 'self' 'nonce-" + nonce +
+      "'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:4173 http://127.0.0.1:4173 https://localhost:4173 https://127.0.0.1:4173; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    let output = content;
+    if (name === "index.html") {
+      output = Buffer.from(content.toString("utf8").replace(/<script(?![^>]*\bsrc=)([^>]*)>/gi, '<script nonce="' + nonce + '"$1>'));
+    }
     response.writeHead(200, {
       "Content-Type": TYPES[path.extname(name)] || "application/octet-stream",
-      "X-Content-Type-Options": "nosniff"
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "Content-Security-Policy": csp
     });
-    response.end(content);
+    response.end(output);
   });
-});
+};
+const server = secureTransport
+  ? https.createServer({key: fs.readFileSync(tlsKeyFile), cert: fs.readFileSync(tlsCertFile)}, requestHandler)
+  : http.createServer(requestHandler);
 
 server.listen(port, host, () => {
-  console.log("ProSant: http://" + (host === "0.0.0.0" ? "localhost" : host) + ":" + port);
+  console.log("ProSant: " + (secureTransport ? "https://" : "http://") + host + ":" + port);
+  if (host !== "127.0.0.1" && host !== "::1" && host !== "localhost") {
+    console.warn("Diqqat: server loopback manzilidan tashqariga bog‘langan.");
+  }
   sendOverdueSms();
 });
 setInterval(sendOverdueSms, 60 * 60 * 1000);
